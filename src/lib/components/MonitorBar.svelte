@@ -185,6 +185,7 @@
           endOfDayTodayAtTz={endOfDayTodayAtTz as number}
           display={groupMemberDisplay}
           compactMembers={compact && grid}
+          groupName={data.name}
         >
           {$t("Included Monitors (%count)", { count: String(groupChildTags.length) })}
         </GroupMonitorPopover>

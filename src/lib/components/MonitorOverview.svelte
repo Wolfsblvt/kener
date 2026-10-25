@@ -220,7 +220,13 @@
       <!-- Add group GroupMonitorPopover here -->
       {#if groupTags.length > 0}
         <div class="flex justify-center">
-          <GroupMonitorPopover tags={groupTags} days={selectedDays} {endOfDayTodayAtTz} display={groupMemberDisplay}>
+          <GroupMonitorPopover
+            tags={groupTags}
+            days={selectedDays}
+            {endOfDayTodayAtTz}
+            display={groupMemberDisplay}
+            groupName={overviewData.name}
+          >
             {$t("Included Monitors (%count)", { count: String(groupTags.length) })}
             {#if groupMemberDisplay !== "INLINE"}
               <ArrowUp class="size-3" />
