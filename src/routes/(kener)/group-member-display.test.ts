@@ -68,9 +68,12 @@ beforeAll(async () => {
 });
 
 const loadMonitor = (tag: string) =>
-  loadMonitorPage({ params: { monitor_tag: tag }, parent: async () => layout } as unknown as Parameters<
-    typeof loadMonitorPage
-  >[0]) as Promise<{ groupMemberDisplay?: string }>;
+  loadMonitorPage({
+    params: { monitor_tag: tag },
+    url: new URL(`http://localhost/monitors/${tag}`),
+    locals: {},
+    parent: async () => layout,
+  } as unknown as Parameters<typeof loadMonitorPage>[0]) as Promise<{ groupMemberDisplay?: string }>;
 
 describe("group member display", () => {
   it("gives the status page each group's display and treats a missing or unknown value as DRAWER", async () => {
