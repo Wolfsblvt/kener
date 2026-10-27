@@ -93,11 +93,19 @@ class ApiCall {
     let errorMessage = "";
     let resp = "";
     let timeoutError = false;
+    const explicit = this.monitor.type_data.observation_mode === "explicit";
+    let requestOutcome:
+      | { outcome: "http"; statusCode: number }
+      | { outcome: "transport"; reason: "timeout" | "transport" } = {
+      outcome: "transport",
+      reason: "transport",
+    };
     const start = performance.now();
     try {
       let data = await axios(url, options);
       statusCode = data.status;
       resp = data.data;
+      requestOutcome = { outcome: "http", statusCode };
     } catch (err: unknown) {
       const error = err as {
         code?: string;
@@ -113,11 +121,20 @@ class ApiCall {
 
       if (error.response?.status !== undefined) {
         statusCode = error.response.status;
+        requestOutcome = { outcome: "http", statusCode };
       }
       if (error.response?.data !== undefined) {
         resp = error.response.data;
       } else {
         resp = error.message || "";
+      }
+      if (requestOutcome.outcome === "transport") {
+        requestOutcome = { outcome: "transport", reason: timeoutError ? "timeout" : "transport" };
+      }
+      // Explicit observation receipts contain no raw URL, configuration or error text.
+      if (explicit) {
+        errorMessage = requestOutcome.outcome === "transport" ? "No HTTP response observed" : "HTTP response observed";
+        if (requestOutcome.outcome === "transport") resp = "";
       }
     } finally {
       const end = performance.now();
@@ -127,17 +144,50 @@ class ApiCall {
       }
     }
 
-    let evalResp: EvalResponse;
+    // Wolfsblvt fork: the sandboxed eval also receives the finite request outcome as `modules.request`, and an
+    // explicit observation may return NO_DATA.
+    let evalResp: EvalResponse | undefined = undefined;
     try {
-      evalResp = await RunMonitorEval(monitorEval, [statusCode, latency, resp]);
+      evalResp = await RunMonitorEval(monitorEval, [statusCode, latency, resp], {
+        modules: { request: requestOutcome },
+        extraStatuses: explicit ? [GC.NO_DATA] : [],
+      });
+    } catch (error: unknown) {
+      if (explicit) {
+        errorMessage = "Response evaluation unavailable";
+      } else {
+        errorMessage += ` | ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+
+    // A failed transport cannot be turned into health by a callback or a monitor default.
+    if (explicit && requestOutcome.outcome === "transport") {
+      return {
+        status: GC.NO_DATA,
+        latency,
+        type: timeoutError ? GC.TIMEOUT : GC.ERROR,
+        error_message: "No HTTP response observed",
+      };
+    }
+    if (explicit && (!evalResp || ![GC.UP, GC.DOWN, GC.DEGRADED, GC.NO_DATA].includes(evalResp.status as never))) {
+      return { status: GC.NO_DATA, latency, type: GC.ERROR, error_message: "Response evaluation unavailable" };
+    }
+
+    if (!evalResp) {
+      evalResp = { status: GC.DOWN, latency, type: GC.ERROR };
+    } else {
       evalResp.type = GC.REALTIME;
-      if (evalResp.latency === undefined) {
-        errorMessage += " | Eval 'latency' must be a number. Using measured latency instead";
+      // Ensure latency is a valid number; fall back to measured latency
+      if (
+        typeof evalResp.latency !== "number" ||
+        isNaN(evalResp.latency) ||
+        (explicit && (!Number.isFinite(evalResp.latency) || evalResp.latency < 0))
+      ) {
+        errorMessage = explicit
+          ? "Invalid evaluation latency; using measured latency"
+          : errorMessage + " | Eval 'latency' must be a number. Using measured latency instead";
         evalResp.latency = latency;
       }
-    } catch (error: unknown) {
-      errorMessage += ` | ${error instanceof Error ? error.message : String(error)}`;
-      evalResp = { status: GC.DOWN, latency, type: GC.ERROR };
     }
 
     let toWrite: MonitoringResult = {

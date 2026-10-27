@@ -61,6 +61,7 @@ process.on("message", (job) => {
     const context = runtime.newContext();
     context.unwrapResult(context.evalCode(job.prelude));
     context.setProp(context.global, "__args", context.newString(job.args));
+    context.setProp(context.global, "__modules", context.newString(job.modules));
     const pending = context.unwrapResult(context.evalCode(job.script));
     context.unwrapResult(runtime.executePendingJobs());
     const state = context.getPromiseState(pending);
@@ -84,7 +85,7 @@ process.on("message", (job) => {
 
 function guestScript(code: string): string {
   return `(async () => {
-    const modules = typeof __cheerio === "undefined" ? {} : { cheerio: __cheerio };
+    const modules = { ...JSON.parse(__modules), ...(typeof __cheerio === "undefined" ? {} : { cheerio: __cheerio }) };
     const pick = (result) => (result && typeof result === "object" ? { status: result.status, latency: result.latency } : result);
     return JSON.stringify(pick(await (${code}
     )(...JSON.parse(__args), modules)));
@@ -133,7 +134,7 @@ function holdSlotUntilGone(child: ChildProcess): void {
 
 // ken: one process per eval, 2 at a time (~55 ms, ~60 MiB each); reuse processes when queue waits are measured
 // A process, not a Worker: per-eval Workers starve Node's shared V8 task pool (issue 928, nodejs/node#54918).
-async function runInProcess(code: string, args: unknown[]): Promise<unknown> {
+async function runInProcess(code: string, args: unknown[], modules: Record<string, unknown>): Promise<unknown> {
   await takeSlot();
   // Worker threads ran with a 4 MB V8 stack; keep it so QuickJS's own "stack overflow" check fires before V8's.
   let child: ChildProcess;
@@ -171,6 +172,7 @@ async function runInProcess(code: string, args: unknown[]): Promise<unknown> {
         prelude: GUEST_PRELUDE + (code.includes("cheerio") ? __CHEERIO_GUEST__ : ""),
         script: guestScript(code),
         args: serializeArgs(args),
+        modules: JSON.stringify(modules),
       },
       (error) => error && finish(() => reject(error)),
     );
@@ -182,25 +184,32 @@ function truncate(message: string): string {
 }
 
 export interface EvalResult {
-  status: (typeof EVAL_STATUSES)[number];
+  status: string;
   latency?: number;
 }
 
-function isEvalStatus(value: unknown): value is EvalResult["status"] {
-  return (EVAL_STATUSES as readonly unknown[]).includes(value);
+/**
+ * Wolfsblvt fork: `modules` adds JSON values beside the sandbox's `cheerio` (API monitors pass the finite request
+ * outcome as `modules.request`), and `extraStatuses` widens the accepted statuses for one call (explicit API
+ * observations may return NO_DATA).
+ */
+export interface RunMonitorEvalOptions {
+  modules?: Record<string, unknown>;
+  extraStatuses?: readonly string[];
 }
 
-function parseEvalResult(output: unknown): EvalResult {
+function parseEvalResult(output: unknown, extraStatuses: readonly string[]): EvalResult {
+  const statuses: readonly string[] = [...EVAL_STATUSES, ...extraStatuses];
   const result: { status?: unknown; latency?: unknown } | null | undefined =
     output === undefined ? undefined : JSON.parse(String(output));
   if (!result || typeof result !== "object") {
     throw new Error("Eval must return an object with 'status' and 'latency' fields, got no response");
   }
-  const allowed = EVAL_STATUSES.join(", ");
+  const allowed = statuses.join(", ");
   if (result.status === undefined) {
     throw new Error(`Eval must return an object with a 'status' field (one of: ${allowed}), but 'status' was missing`);
   }
-  if (!isEvalStatus(result.status)) {
+  if (typeof result.status !== "string" || !statuses.includes(result.status)) {
     throw new Error(
       `Eval returned invalid 'status' value "${truncate(String(result.status))}". Must be one of: ${allowed}`,
     );
@@ -211,12 +220,16 @@ function parseEvalResult(output: unknown): EvalResult {
   };
 }
 
-export async function RunMonitorEval(code: string, args: unknown[]): Promise<EvalResult> {
+export async function RunMonitorEval(
+  code: string,
+  args: unknown[],
+  options: RunMonitorEvalOptions = {},
+): Promise<EvalResult> {
   let output: unknown;
   try {
-    output = await runInProcess(code, args);
+    output = await runInProcess(code, args, options.modules ?? {});
   } catch (error: unknown) {
     throw new Error(`Eval error: ${truncate(error instanceof Error ? error.message : String(error))}`);
   }
-  return parseEvalResult(output);
+  return parseEvalResult(output, options.extraStatuses ?? []);
 }
