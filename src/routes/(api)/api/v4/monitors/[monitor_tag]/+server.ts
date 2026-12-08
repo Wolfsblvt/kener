@@ -3,7 +3,6 @@ import db from "$lib/server/db/db";
 import {
   GetMonitorsParsed,
   DeleteMonitorCompletelyUsingTag,
-  MaskMonitorSecrets,
   RestoreMonitorSecrets,
   UpdateMonitor,
   ValidateTypeDataProxy,
@@ -24,7 +23,8 @@ export const GET: RequestHandler = async ({ locals }) => {
   const monitor = locals.monitor!;
 
   const response: GetMonitorResponse = {
-    monitor: MaskMonitorSecrets(monitor),
+    // Wolfsblvt fork: /api/v4 monitor reads stay unmasked for API keys, which are full access here.
+    monitor,
   };
 
   return json(response);
@@ -163,7 +163,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
 
   const response: UpdateMonitorResponse = {
-    monitor: MaskMonitorSecrets(updatedMonitor),
+    monitor: updatedMonitor,
   };
 
   return json(response);

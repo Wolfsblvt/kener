@@ -117,7 +117,7 @@ describe("PATCH /api/v4/monitors/{tag}", () => {
     }
   });
 
-  it("masks type_data secrets in the response and keeps them when the masked value comes back", async () => {
+  it("returns type_data secrets to the API key and keeps them when a masked value comes back", async () => {
     const monitor = stored("API", {
       url: "https://example.com",
       headers: [{ key: "Authorization", value: "Bearer sk-prod-abc123secret" }],
@@ -125,13 +125,15 @@ describe("PATCH /api/v4/monitors/{tag}", () => {
     });
 
     const first = (await (await patch(monitor, { name: "Renamed" })).json()).monitor;
-    expect(first.type_data).toEqual({
-      url: "https://example.com",
-      headers: [{ key: "Authorization", value: "********" }],
-      proxy: "********",
-    });
+    expect(first.type_data).toEqual(monitor.type_data);
 
-    const response = await patch(monitor, { type_data: { ...first.type_data, url: "https://example.org" } });
+    const response = await patch(monitor, {
+      type_data: {
+        url: "https://example.org",
+        headers: [{ key: "Authorization", value: "********" }],
+        proxy: "********",
+      },
+    });
     expect(response.status).toBe(200);
     expect(saved()).toEqual({ ...monitor.type_data, url: "https://example.org" });
   });
@@ -146,7 +148,7 @@ describe("PATCH /api/v4/monitors/{tag}", () => {
 });
 
 describe("GET /api/v4/monitors/{tag}", () => {
-  it("masks type_data secrets", async () => {
+  it("returns type_data secrets to the API key", async () => {
     const monitor = stored("SQL", {
       dbType: "pg",
       connectionString: "postgresql://u:pw@db:5432/app",
@@ -154,9 +156,6 @@ describe("GET /api/v4/monitors/{tag}", () => {
     });
 
     const response = await GET({ locals: { monitor } } as unknown as Parameters<typeof GET>[0]);
-    expect((await response.json()).monitor.type_data).toEqual({
-      ...monitor.type_data,
-      connectionString: "********",
-    });
+    expect((await response.json()).monitor.type_data).toEqual(monitor.type_data);
   });
 });

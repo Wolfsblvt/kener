@@ -88,10 +88,12 @@ Cheerio runs about 20 times slower in the sandbox than in Node.js. A 1 MB page t
 
 ## Stored secrets {#stored-secrets}
 
-The dashboard and the REST API show these stored values as `********`: each header value, the request `body`, the `proxy` URL, a SQL `connectionString`, a Docker `tlsKey`, and a heartbeat `secretString`. Monitor checks use the real values.
+The dashboard shows these stored values as `********`: each header value, the request `body`, the `proxy` URL, a SQL `connectionString`, a Docker `tlsKey`, and a heartbeat `secretString`. Monitor checks use the real values.
+
+In this fork the `/api/v4/monitors` reads return the stored values, because every API key that can reach them has full API access. Keep API keys in a secret store.
 
 - The dashboard shows the heartbeat secret to users with `monitors.write`, so they can copy the heartbeat URL.
-- A save that sends `********` back keeps the stored value. To change a secret, type the new value.
+- A dashboard save or API `PATCH` that sends `********` back keeps the stored value. To change a secret, type the new value.
 - A `$SECRET` reference such as `Bearer $API_TOKEN` is masked too. The value stays in the environment variable.
 
 ## Related docs {#related-docs}

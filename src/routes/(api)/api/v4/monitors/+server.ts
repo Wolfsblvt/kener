@@ -12,7 +12,6 @@ import type { MonitorRecord } from "$lib/server/types/db";
 import {
   CreateUpdateMonitor,
   GetMonitorsParsed,
-  MaskMonitorSecrets,
   ValidateTypeDataProxy,
   WithValidHeartbeatSecret,
 } from "$lib/server/controllers/monitorsController";
@@ -32,7 +31,8 @@ export const GET: RequestHandler = async ({ url }) => {
   });
 
   const response: GetMonitorsListResponse = {
-    monitors: rawMonitors.map(MaskMonitorSecrets),
+    // Wolfsblvt fork: /api/v4 monitor reads stay unmasked for API keys, which are full access here.
+    monitors: rawMonitors,
     observation_contract: EXPLICIT_API_OBSERVATION_CONTRACT,
   };
 

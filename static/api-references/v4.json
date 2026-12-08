@@ -1821,7 +1821,7 @@
           },
           "type_data": {
             "type": "object",
-            "description": "Settings for the monitor's `monitor_type`. Every response except the `POST /api/v4/monitors` response shows `body`, `proxy`, `connectionString`, `secretString`, `tlsKey`, and each `headers` value as `********` when it is set. A `PATCH` that sends `********` back keeps the stored value.",
+            "description": "Settings for the monitor's `monitor_type`. Responses return the stored `body`, `proxy`, `connectionString`, `secretString`, `tlsKey` and `headers` values. A `PATCH` that sends `********` back keeps the stored value.",
             "additionalProperties": true
           },
           "include_degraded_in_downtime": {

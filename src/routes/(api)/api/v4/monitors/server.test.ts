@@ -65,7 +65,7 @@ describe("POST /api/v4/monitors", () => {
 });
 
 describe("GET /api/v4/monitors", () => {
-  it("masks type_data secrets", async () => {
+  it("returns type_data secrets to the API key", async () => {
     await post({
       tag: "hb",
       name: "HB",
@@ -75,7 +75,7 @@ describe("GET /api/v4/monitors", () => {
 
     const response = await GET({ url: new URL("http://localhost/api/v4/monitors") } as Parameters<typeof GET>[0]);
     expect((await response.json()).monitors.map((m: { type_data: unknown }) => m.type_data)).toEqual([
-      { secretString: "********" },
+      { secretString: "my-job-hb-secret-01" },
     ]);
   });
 });
