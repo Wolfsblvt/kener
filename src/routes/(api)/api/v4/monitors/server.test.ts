@@ -79,3 +79,26 @@ describe("GET /api/v4/monitors", () => {
     ]);
   });
 });
+
+// Wolfsblvt fork: explicit observations and Unknown standing rows start without a healthy default.
+describe("POST /api/v4/monitors default_status", () => {
+  it("accepts NO_DATA and stores it", async () => {
+    const response = await post({ tag: "unknown", name: "Unknown", monitor_type: "NONE", default_status: "NO_DATA" });
+
+    expect(response.status).toBe(201);
+    expect(rows.get("unknown")?.default_status).toBe("NO_DATA");
+  });
+
+  it("still refuses a status outside the list", async () => {
+    const response = await post({ tag: "bad", name: "Bad", monitor_type: "NONE", default_status: "HEALTHY" });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "BAD_REQUEST",
+        message: "default_status must be one of: UP, DOWN, DEGRADED, MAINTENANCE, NO_DATA",
+      },
+    });
+    expect(db.insertMonitor).not.toHaveBeenCalled();
+  });
+});

@@ -1905,7 +1905,7 @@
           },
           "default_status": {
             "type": "string",
-            "enum": ["UP", "DOWN", "DEGRADED", "MAINTENANCE"]
+            "enum": ["UP", "DOWN", "DEGRADED", "MAINTENANCE", "NO_DATA"]
           },
           "status": {
             "type": "string",
@@ -2017,7 +2017,7 @@
           },
           "default_status": {
             "type": "string",
-            "enum": ["UP", "DOWN", "DEGRADED", "MAINTENANCE"]
+            "enum": ["UP", "DOWN", "DEGRADED", "MAINTENANCE", "NO_DATA"]
           },
           "status": {
             "type": "string",

@@ -159,3 +159,20 @@ describe("GET /api/v4/monitors/{tag}", () => {
     expect((await response.json()).monitor.type_data).toEqual(monitor.type_data);
   });
 });
+
+// Wolfsblvt fork: a full-definition PATCH resends default_status NO_DATA and must keep it.
+describe("PATCH /api/v4/monitors/{tag} default_status", () => {
+  it("accepts NO_DATA and stores it", async () => {
+    const response = await patch(stored("API", { url: "https://example.com" }), { default_status: "NO_DATA" });
+
+    expect(response.status).toBe(200);
+    expect(rows.get("hb")?.default_status).toBe("NO_DATA");
+  });
+
+  it("still refuses a status outside the list", async () => {
+    const response = await patch(stored("API", { url: "https://example.com" }), { default_status: "HEALTHY" });
+
+    expect(response.status).toBe(400);
+    expect(db.updateMonitor).not.toHaveBeenCalled();
+  });
+});
